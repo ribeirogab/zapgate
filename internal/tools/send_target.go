@@ -24,7 +24,7 @@ func (r *Registry) sendTarget(ctx context.Context, scope Scope, account, to, rep
 	if err != nil {
 		return sendTarget{}, err
 	}
-	jid, err := parseChat(ctx, w.client, to)
+	jid, err := w.writableChat(ctx, to)
 	if err != nil {
 		return sendTarget{}, err
 	}

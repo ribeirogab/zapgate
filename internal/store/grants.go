@@ -23,14 +23,15 @@ func ValidApproval(mode string) bool {
 }
 
 type Grant struct {
-	ID        int64
-	ClientID  string
-	Name      string
-	Kind      string
-	ReadOnly  bool
-	Approval  string
-	CreatedAt time.Time
-	RevokedAt time.Time
+	ID         int64
+	ClientID   string
+	Name       string
+	Kind       string
+	ReadOnly   bool
+	Approval   string
+	WriteChats string
+	CreatedAt  time.Time
+	RevokedAt  time.Time
 }
 
 func (g Grant) Revoked() bool { return !g.RevokedAt.IsZero() }
@@ -43,6 +44,7 @@ type NewGrant struct {
 	Kind                string
 	ReadOnly            bool
 	Approval            string
+	WriteChats          []string
 	AllExistingAccounts bool
 	AccountNames        []string
 	CreatedAt           time.Time
@@ -50,8 +52,8 @@ type NewGrant struct {
 }
 
 const (
-	grantColumns         = `id, client_id, name, kind, read_only, approval, created_at, revoked_at`
-	prefixedGrantColumns = `g.id, g.client_id, g.name, g.kind, g.read_only, g.approval, g.created_at, g.revoked_at`
+	grantColumns         = `id, client_id, name, kind, read_only, approval, write_chats, created_at, revoked_at`
+	prefixedGrantColumns = `g.id, g.client_id, g.name, g.kind, g.read_only, g.approval, g.write_chats, g.created_at, g.revoked_at`
 )
 
 func (s *Store) CreateGrant(ctx context.Context, n NewGrant) (Grant, error) {
@@ -77,6 +79,9 @@ func createGrant(ctx context.Context, tx *sql.Tx, n NewGrant) (Grant, error) {
 		return Grant{}, err
 	}
 	if err := linkAccounts(ctx, tx, id, accountIDs); err != nil {
+		return Grant{}, err
+	}
+	if err := replaceWriteChats(ctx, tx, id, n.WriteChats); err != nil {
 		return Grant{}, err
 	}
 	for _, token := range n.Tokens {
@@ -171,7 +176,7 @@ func scanGrantWith(row scanner, extra ...any) (Grant, error) {
 		createdAt int64
 		revokedAt sql.NullInt64
 	)
-	if err := row.Scan(append([]any{&g.ID, &clientID, &g.Name, &g.Kind, &g.ReadOnly, &g.Approval, &createdAt, &revokedAt}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&g.ID, &clientID, &g.Name, &g.Kind, &g.ReadOnly, &g.Approval, &g.WriteChats, &createdAt, &revokedAt}, extra...)...); err != nil {
 		return Grant{}, err
 	}
 	g.ClientID = clientID.String
@@ -278,6 +283,8 @@ type GrantChange struct {
 	AllExistingAccounts bool
 	AccountNames        []string
 	Approval            string
+	ChangeWriteChats    bool
+	WriteChats          []string
 }
 
 func (s *Store) ChangeGrant(ctx context.Context, c GrantChange) (Grant, error) {
@@ -294,6 +301,14 @@ func (s *Store) ChangeGrant(ctx context.Context, c GrantChange) (Grant, error) {
 		}
 		if c.Approval != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE grants SET approval = ? WHERE id = ?`, c.Approval, active.ID); err != nil {
+				return err
+			}
+		}
+		if c.ChangeWriteChats {
+			if active.ReadOnly {
+				return ErrReadOnlyGrant
+			}
+			if err := replaceWriteChats(ctx, tx, active.ID, c.WriteChats); err != nil {
 				return err
 			}
 		}

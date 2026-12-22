@@ -103,6 +103,10 @@ func (h *handler) createToken(r *http.Request) (any, error) {
 	if err := validateTokenRequest(req); err != nil {
 		return nil, err
 	}
+	writeChats, err := parseWriteChats(r.Context(), req.WriteChats)
+	if err != nil {
+		return nil, err
+	}
 	token, err := oauth.NewStaticToken()
 	if err != nil {
 		return nil, err
@@ -113,6 +117,7 @@ func (h *handler) createToken(r *http.Request) (any, error) {
 		Kind:                store.GrantStatic,
 		ReadOnly:            req.ReadOnly,
 		Approval:            req.Approval,
+		WriteChats:          writeChats,
 		AllExistingAccounts: req.AllExistingAccounts,
 		AccountNames:        req.Accounts,
 		CreatedAt:           now,
@@ -135,6 +140,9 @@ func validateTokenRequest(req CreateTokenRequest) error {
 	}
 	if err := validateAccountChoice(req.AllExistingAccounts, req.Accounts); err != nil {
 		return err
+	}
+	if req.ReadOnly && req.WriteChats != nil {
+		return errReadOnlyWriteChats
 	}
 	return validateApproval(req.Approval)
 }
@@ -163,6 +171,8 @@ func grantError(name string, err error) error {
 		return &apiError{status: http.StatusConflict, message: fmt.Sprintf("the access name %q is already in use", name)}
 	case errors.As(err, &unknown):
 		return &apiError{status: http.StatusBadRequest, message: fmt.Sprintf("there is no account named %q", unknown.Name)}
+	case errors.Is(err, store.ErrReadOnlyGrant):
+		return errReadOnlyWriteChats
 	case errors.Is(err, store.ErrNotFound):
 		return &apiError{status: http.StatusNotFound, message: fmt.Sprintf("there is no access named %q", name)}
 	}
@@ -205,7 +215,7 @@ func (h *handler) auditOwnerAction(ctx context.Context, action string, grant sto
 }
 
 func (h *handler) auditGrantSettings(ctx context.Context, action string, grant store.Grant) {
-	h.deps.Audit.OwnerAction(ctx, audit.OwnerAction{Action: action, GrantID: grant.ID, Grant: grant.Name, Kind: grant.Kind, Approval: grant.Approval})
+	h.deps.Audit.OwnerAction(ctx, audit.OwnerAction{Action: action, GrantID: grant.ID, Grant: grant.Name, Kind: grant.Kind, Approval: grant.Approval, WriteChats: grant.WriteChats})
 }
 
 func (h *handler) accessView(ctx context.Context, grant store.Grant) (AccessView, error) {
@@ -213,7 +223,11 @@ func (h *handler) accessView(ctx context.Context, grant store.Grant) (AccessView
 	if err != nil {
 		return AccessView{}, err
 	}
-	return accessView(grant, accounts), nil
+	writeChats, err := h.deps.Store.GrantWriteChats(ctx, grant)
+	if err != nil {
+		return AccessView{}, err
+	}
+	return accessView(grant, accounts, writeChats), nil
 }
 
 func decodeBody(r *http.Request, dst any) error {

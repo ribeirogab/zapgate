@@ -103,7 +103,7 @@ func TestAllAccountsIsASnapshotOfTheExistingAccounts(t *testing.T) {
 	if got := accountNames(t, session); strings.Join(got, ",") != "personal,work" {
 		t.Fatalf("the access reaches %v, want the snapshot personal,work", got)
 	}
-	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static personal,work read-write elicitation 2026-10-13T12:00:00Z" {
+	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static personal,work read-write elicitation all 2026-10-13T12:00:00Z" {
 		t.Fatalf("access list %q", rows)
 	}
 }

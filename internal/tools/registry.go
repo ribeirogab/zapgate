@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.mau.fi/whatsmeow/types"
 
 	"github.com/ribeirogab/zapgate/internal/clock"
 	"github.com/ribeirogab/zapgate/internal/media"
@@ -38,8 +40,9 @@ type Tool struct {
 }
 
 type Scope struct {
-	Grant    store.Grant
-	Accounts []store.Account
+	Grant      store.Grant
+	Accounts   []store.Account
+	WriteChats []string
 }
 
 func (s Scope) AccountNames() []string {
@@ -48,6 +51,10 @@ func (s Scope) AccountNames() []string {
 		names = append(names, account.Name)
 	}
 	return names
+}
+
+func (s Scope) canWriteTo(chat types.JID) bool {
+	return !s.Grant.LimitsWriteChats() || slices.Contains(s.WriteChats, chat.String())
 }
 
 type Clients interface {
@@ -120,7 +127,11 @@ func (r *Registry) LoadScope(ctx context.Context, grantID int64) (Scope, error) 
 	if err != nil {
 		return Scope{}, err
 	}
-	return Scope{Grant: grant, Accounts: accounts}, nil
+	writeChats, err := r.deps.Store.GrantWriteChats(ctx, grant)
+	if err != nil {
+		return Scope{}, err
+	}
+	return Scope{Grant: grant, Accounts: accounts, WriteChats: writeChats}, nil
 }
 
 func (r *Registry) scopeFor(ctx context.Context, req *mcp.CallToolRequest) (Scope, error) {

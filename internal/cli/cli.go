@@ -23,8 +23,10 @@ const (
   zapgate accounts remove <name> [--yes]
   zapgate accounts retention <name> <months|default>
   zapgate tokens create <name> --accounts <a,b|all> [--read-only] [--approval elicitation|app]
+      [--write-chats all|<chat,...>]
   zapgate access list
   zapgate access set <name> [--accounts <a,b|all>] [--approval elicitation|app]
+      [--write-chats all|<chat,...>]
   zapgate access revoke <name>
   zapgate webhooks add <name> --url <url> --accounts <a,b|all>
       [--events message.received,account.state] [--chats all|direct|groups|<chat,...>]

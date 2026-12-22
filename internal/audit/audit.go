@@ -57,11 +57,12 @@ type AuthFailure struct {
 }
 
 type OwnerAction struct {
-	Action   string
-	GrantID  int64
-	Grant    string
-	Kind     string
-	Approval string
+	Action     string
+	GrantID    int64
+	Grant      string
+	Kind       string
+	Approval   string
+	WriteChats string
 }
 
 type WebhookDelivery struct {
@@ -115,6 +116,9 @@ func (l *Logger) OwnerAction(ctx context.Context, e OwnerAction) {
 	}
 	if e.Approval != "" {
 		attrs = append(attrs, slog.String("approval", e.Approval))
+	}
+	if e.WriteChats != "" {
+		attrs = append(attrs, slog.String("write_chats", e.WriteChats))
 	}
 	l.write(ctx, "admin", attrs...)
 }

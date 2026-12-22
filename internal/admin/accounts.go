@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -132,7 +133,7 @@ func (h *handler) setAccess(r *http.Request) (any, error) {
 	if err := decodeBody(r, &req); err != nil {
 		return nil, err
 	}
-	change, err := accessChange(r.PathValue("name"), req)
+	change, err := accessChange(r.Context(), r.PathValue("name"), req)
 	if err != nil {
 		return nil, err
 	}
@@ -151,10 +152,11 @@ func (h *handler) setAccess(r *http.Request) (any, error) {
 	return accessResponse{Access: view}, nil
 }
 
-func accessChange(name string, req SetAccessRequest) (store.GrantChange, error) {
+func accessChange(ctx context.Context, name string, req SetAccessRequest) (store.GrantChange, error) {
 	changeAccounts := req.Accounts != nil || req.AllExistingAccounts
-	if !changeAccounts && req.Approval == "" {
-		return store.GrantChange{}, &apiError{status: http.StatusBadRequest, message: "the change needs accounts, an approval mode, or both"}
+	changeWriteChats := req.WriteChats != nil || req.AllWriteChats
+	if !changeAccounts && !changeWriteChats && req.Approval == "" {
+		return store.GrantChange{}, &apiError{status: http.StatusBadRequest, message: "the change needs at least one of accounts, an approval mode and write chats"}
 	}
 	if changeAccounts {
 		if err := validateAccountChoice(req.AllExistingAccounts, req.Accounts); err != nil {
@@ -164,11 +166,17 @@ func accessChange(name string, req SetAccessRequest) (store.GrantChange, error) 
 	if err := validateApproval(req.Approval); err != nil {
 		return store.GrantChange{}, err
 	}
+	writeChats, err := chosenWriteChats(ctx, req)
+	if err != nil {
+		return store.GrantChange{}, err
+	}
 	return store.GrantChange{
 		Name:                name,
 		ChangeAccounts:      changeAccounts,
 		AllExistingAccounts: req.AllExistingAccounts,
 		AccountNames:        req.Accounts,
 		Approval:            req.Approval,
+		ChangeWriteChats:    changeWriteChats,
+		WriteChats:          writeChats,
 	}, nil
 }

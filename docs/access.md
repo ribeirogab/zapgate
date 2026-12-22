@@ -1,6 +1,6 @@
 # Access and approval
 
-An access is the permission of one client: an OAuth login or a static token. Each access has a unique name, the accounts it reaches, a mode (read-write or read-only) and an approval mode. The name has lowercase letters, digits and hyphens.
+An access is the permission of one client: an OAuth login or a static token. Each access has a unique name, the accounts it reaches, a mode (read-write or read-only), an approval mode and its write chats. The name has lowercase letters, digits and hyphens.
 
 A client reaches only the accounts of its access. Every tool needs the account name, and a call to an account outside the access fails.
 
@@ -47,26 +47,43 @@ The token shows only this time. Keep it in a password manager. zapgate keeps onl
 
 `--approval` sets the approval mode: `elicitation` (the default) or `app`.
 
+`--write-chats` sets the [write chats](#write-chats): `all` (the default) or a list of chats.
+
 ## Read-only access
 
-A read-only access does not see the write tools or `mark_read`. Give this mode to every bot that acts without a person: a client without elicitation runs a write without asking you (see [Approval](#approval)). You choose the mode in `tokens create`, and it does not change later. To change it, revoke the access and create another.
+A read-only access does not see the write tools or `mark_read`. Give this mode to every bot that acts without a person and only reads: a client without elicitation runs a write without asking you (see [Approval](#approval)). A bot that must also answer gets [write chats](#write-chats). You choose the mode in `tokens create`, and it does not change later. To change it, revoke the access and create another.
+
+## Write chats
+
+By default, a read-write access writes to every chat of its accounts and to every phone number. With write chats, it writes only to the chats that you list:
+
+```bash
+zapgate tokens create support-bot --accounts work --approval app --write-chats 120363012345678901@g.us
+```
+
+- `--write-chats` takes `all` or a comma-separated list of group JIDs, from `list_chats`, and phone numbers with the country code.
+- The limit covers `send_message`, `send_media`, `react`, `edit_message`, `delete_message` and `mark_read`. A write to another chat fails before the approval, in the two approval modes, and sends nothing.
+- The limit does not change what the access reads: it reads every chat of its accounts.
+- A read-only access writes to no chat, so it takes no write chats.
+
+Give write chats to a bot that answers without a person: an error of the bot, or a prompt injection, cannot write to another chat.
 
 ## Change and revoke
 
 | Command | What it does |
 | --- | --- |
-| `zapgate access list` | Shows each OAuth login and static token, with the kind (`oauth` or `static`), the accounts, the mode, the approval mode and the creation date |
-| `zapgate access set <name> [--accounts <a,b\|all>] [--approval elicitation\|app]` | Changes the accounts, the approval mode or both. Give at least one. The change applies on the next call, without a new login |
+| `zapgate access list` | Shows each OAuth login and static token, with the kind (`oauth` or `static`), the accounts, the mode, the approval mode, the write chats and the creation date |
+| `zapgate access set <name> [--accounts <a,b\|all>] [--approval elicitation\|app] [--write-chats all\|<chat,...>]` | Changes the accounts, the approval mode or the write chats. Give at least one. The change applies on the next call, without a new login |
 | `zapgate access revoke <name>` | Ends the access now. Its next call gets 401 |
 
-After `access set` with `--accounts`, zapgate tells the open sessions that the tool list changed. The audit log records each `access set` with the approval mode that the access keeps.
+After `access set` with `--accounts`, zapgate tells the open sessions that the tool list changed. The audit log records each `access set` with the approval mode that the access keeps, and with `write_chats` as `all` or `listed`.
 
 ## Approval
 
 Every write passes through your approval: `send_message`, `send_media`, `react`, `edit_message` and `delete_message`.
 
 - **Client with elicitation** (Claude Code, Codex, Cursor): zapgate opens a question in the client, with the exact account, chat and content. Only "accept" runs the action. A decline or a cancel sends nothing, and the agent gets the error `the owner did not approve`. The answer is valid only for the action that you saw: when an argument changes, zapgate asks again. Each answer is valid once, also after a restart.
-- **Client without elicitation** (claude.ai, ChatGPT, most bots): zapgate runs the action. The write tools have `destructiveHint: true`, and the approval is the client's own tool permission. A client set to allow everything writes without asking. For this reason, a bot without a person gets a read-only access.
+- **Client without elicitation** (claude.ai, ChatGPT, most bots): zapgate runs the action. The write tools have `destructiveHint: true`, and the approval is the client's own tool permission. A client set to allow everything writes without asking. For this reason, a bot without a person gets a read-only access, or an access with [write chats](#write-chats).
 - **Access with the approval mode `app`**: zapgate does not open the question, also in a client with elicitation. The approval is the client's own tool permission.
 
 The result of each write has the field `approval`, which tells which case happened: `owner_approved`, `client_without_elicitation` or `access_trusts_app`.
@@ -80,7 +97,7 @@ The question waits up to 5 minutes. While it waits, zapgate sends a ping every 2
 | `elicitation` (default) | In a client with elicitation, zapgate opens the approval question. In a client without elicitation, zapgate runs the action |
 | `app` | zapgate runs the action without the question. The approval is the client's own tool permission |
 
-Use `app` only for a client that has elicitation but cannot show the question to you, such as Cursor as a cloud agent. In that client, keep the write tools on "ask every time".
+Use `app` only for a client that has elicitation but cannot show the question to you, such as Cursor as a cloud agent or a bot without a person. In Cursor, keep the write tools on "ask every time". For a bot, set the [write chats](#write-chats).
 
 ```bash
 zapgate access set cursor --approval app

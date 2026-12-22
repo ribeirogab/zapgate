@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"go.mau.fi/whatsmeow/types"
 
@@ -101,8 +102,19 @@ func chatLabel(chat store.Chat) string {
 	return address
 }
 
-func (r *Registry) knownChat(ctx context.Context, w writeTarget, value string) (store.Chat, error) {
+func (w writeTarget) writableChat(ctx context.Context, value string) (types.JID, error) {
 	jid, err := parseChat(ctx, w.client, value)
+	if err != nil {
+		return types.JID{}, err
+	}
+	if !w.scope.canWriteTo(jid) {
+		return types.JID{}, fmt.Errorf("the access %s cannot write to the chat %s, so nothing was done; the owner lets it write only to %s", w.scope.Grant.Name, jid, strings.Join(w.scope.WriteChats, ", "))
+	}
+	return jid, nil
+}
+
+func (r *Registry) knownChat(ctx context.Context, w writeTarget, value string) (store.Chat, error) {
+	jid, err := w.writableChat(ctx, value)
 	if err != nil {
 		return store.Chat{}, err
 	}
