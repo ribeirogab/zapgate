@@ -42,12 +42,14 @@ type SetRetentionRequest struct {
 }
 
 type AccessView struct {
-	Name      string   `json:"name"`
-	Kind      string   `json:"kind"`
-	ReadOnly  bool     `json:"read_only"`
-	Approval  string   `json:"approval"`
-	Accounts  []string `json:"accounts"`
-	CreatedAt string   `json:"created_at"`
+	Name          string   `json:"name"`
+	Kind          string   `json:"kind"`
+	ReadOnly      bool     `json:"read_only"`
+	Approval      string   `json:"approval"`
+	Accounts      []string `json:"accounts"`
+	AllWriteChats bool     `json:"all_write_chats"`
+	WriteChats    []string `json:"write_chats,omitempty"`
+	CreatedAt     string   `json:"created_at"`
 }
 
 type CreateTokenRequest struct {
@@ -56,6 +58,7 @@ type CreateTokenRequest struct {
 	AllExistingAccounts bool     `json:"all_existing_accounts"`
 	ReadOnly            bool     `json:"read_only"`
 	Approval            string   `json:"approval,omitempty"`
+	WriteChats          []string `json:"write_chats"`
 }
 
 type CreatedToken struct {
@@ -98,6 +101,8 @@ type SetAccessRequest struct {
 	Accounts            []string `json:"accounts"`
 	AllExistingAccounts bool     `json:"all_existing_accounts"`
 	Approval            string   `json:"approval,omitempty"`
+	WriteChats          []string `json:"write_chats"`
+	AllWriteChats       bool     `json:"all_write_chats,omitempty"`
 }
 
 type WebhookOptions struct {
@@ -241,17 +246,19 @@ func optionalTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-func accessView(g store.Grant, accounts []store.Account) AccessView {
+func accessView(g store.Grant, accounts []store.Account, writeChats []string) AccessView {
 	names := make([]string, 0, len(accounts))
 	for _, account := range accounts {
 		names = append(names, account.Name)
 	}
 	return AccessView{
-		Name:      g.Name,
-		Kind:      g.Kind,
-		ReadOnly:  g.ReadOnly,
-		Approval:  g.Approval,
-		Accounts:  names,
-		CreatedAt: g.CreatedAt.UTC().Format(time.RFC3339),
+		Name:          g.Name,
+		Kind:          g.Kind,
+		ReadOnly:      g.ReadOnly,
+		Approval:      g.Approval,
+		Accounts:      names,
+		AllWriteChats: !g.LimitsWriteChats(),
+		WriteChats:    writeChats,
+		CreatedAt:     g.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }

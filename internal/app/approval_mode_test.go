@@ -82,7 +82,7 @@ func TestAccessSetChangesTheAccountsAndTheApprovalModeTogether(t *testing.T) {
 	if set.Code != 0 || set.Stdout != want {
 		t.Fatalf("exit %d, stdout %q, stderr %q", set.Code, set.Stdout, set.Stderr)
 	}
-	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static personal read-write app 2026-10-13T12:00:00Z" {
+	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static personal read-write app all 2026-10-13T12:00:00Z" {
 		t.Fatalf("access list %q", rows)
 	}
 }
@@ -106,9 +106,9 @@ func TestATokenCreatedWithTheAppModeWritesWithoutTheApprovalWindow(t *testing.T)
 	}
 	rows := tableRows(t, h.CLI(t, "access", "list").Stdout)
 	want := []string{
-		"NAME KIND ACCOUNTS MODE APPROVAL CREATED",
-		"bot static work read-write elicitation 2026-10-13T12:00:00Z",
-		"cursor static work read-write app 2026-10-13T12:00:00Z",
+		"NAME KIND ACCOUNTS MODE APPROVAL WRITE CHATS CREATED",
+		"bot static work read-write elicitation all 2026-10-13T12:00:00Z",
+		"cursor static work read-write app all 2026-10-13T12:00:00Z",
 	}
 	if strings.Join(rows, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("access list\n%s\nwant\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
@@ -166,7 +166,7 @@ func TestOwnerAPIRejectsAnUnclearAccessChange(t *testing.T) {
 			if !errors.As(err, &apiErr) || apiErr.Status != http.StatusBadRequest {
 				t.Fatalf("error %v, want a 400 from the owner API", err)
 			}
-			if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static - read-write elicitation 2026-10-13T12:00:00Z" {
+			if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "bot static - read-write elicitation all 2026-10-13T12:00:00Z" {
 				t.Fatalf("a refused change changed the access: %q", rows)
 			}
 		})

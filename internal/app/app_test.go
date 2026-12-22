@@ -83,10 +83,10 @@ func TestTokensCreateShowsTheTokenOnce(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("access list %q, want a header and one row", listed.Stdout)
 	}
-	if got := strings.Join(strings.Fields(lines[0]), " "); got != "NAME KIND ACCOUNTS MODE APPROVAL CREATED" {
+	if got := strings.Join(strings.Fields(lines[0]), " "); got != "NAME KIND ACCOUNTS MODE APPROVAL WRITE CHATS CREATED" {
 		t.Fatalf("header %q", lines[0])
 	}
-	if got := strings.Join(strings.Fields(lines[1]), " "); got != "bot static - read-write elicitation 2026-10-13T12:00:00Z" {
+	if got := strings.Join(strings.Fields(lines[1]), " "); got != "bot static - read-write elicitation all 2026-10-13T12:00:00Z" {
 		t.Fatalf("row %q", lines[1])
 	}
 	if strings.Contains(listed.Stdout, token) {

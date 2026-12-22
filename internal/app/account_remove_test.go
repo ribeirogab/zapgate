@@ -64,7 +64,7 @@ func TestAccountsRemoveLogsOutDeletesAndLeavesEveryAccess(t *testing.T) {
 				t.Fatalf("list_accounts still shows the removed account: %s", got)
 			}
 			access := tableRows(t, h.CLI(t, "access", "list").Stdout)
-			if access[1] != "bot static personal read-write elicitation 2026-10-13T12:00:00Z" || access[2] != "only-work static - read-only elicitation 2026-10-13T12:00:00Z" {
+			if access[1] != "bot static personal read-write elicitation all 2026-10-13T12:00:00Z" || access[2] != "only-work static - read-only elicitation - 2026-10-13T12:00:00Z" {
 				t.Fatalf("access list %q", access)
 			}
 			h.AddAccount(t, "work", workPhone, "Alex")

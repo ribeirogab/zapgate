@@ -14,6 +14,7 @@ var (
 	ErrNotFound       = errors.New("not found")
 	ErrNameInUse      = errors.New("name in use")
 	ErrUnknownAccount = errors.New("unknown account")
+	ErrReadOnlyGrant  = errors.New("read-only access")
 )
 
 type Store struct {

@@ -54,7 +54,7 @@ func TestOAuthLoginGivesTokensForTheChosenAccounts(t *testing.T) {
 			if got := accountNames(t, session); strings.Join(got, ",") != "work" {
 				t.Fatalf("the OAuth access reaches %v, want work", got)
 			}
-			if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); len(rows) != 2 || rows[1] != "claude oauth work read-write elicitation 2026-10-13T12:00:00Z" {
+			if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); len(rows) != 2 || rows[1] != "claude oauth work read-write elicitation all 2026-10-13T12:00:00Z" {
 				t.Fatalf("access list %q", rows)
 			}
 		})
@@ -72,7 +72,7 @@ func TestOAuthLoginWithTwoAccounts(t *testing.T) {
 	if got := accountNames(t, session); strings.Join(got, ",") != "personal,work" {
 		t.Fatalf("the OAuth access reaches %v, want personal,work", got)
 	}
-	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "claude oauth personal,work read-write elicitation 2026-10-13T12:00:00Z" {
+	if rows := tableRows(t, h.CLI(t, "access", "list").Stdout); rows[1] != "claude oauth personal,work read-write elicitation all 2026-10-13T12:00:00Z" {
 		t.Fatalf("access list %q", rows)
 	}
 }

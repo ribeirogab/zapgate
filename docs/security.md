@@ -8,7 +8,7 @@ zapgate is an unofficial client. WhatsApp can ban a number that uses an unoffici
 
 - Every write passes through the [approval](access.md#approval) of the owner.
 - zapgate has no bulk send and no scheduled send.
-- Send at a human pace, and do not give a write access to a bot that acts alone.
+- Send at a human pace, and do not give a bot that acts alone a write access without [write chats](access.md#write-chats).
 
 ## Whoever reads `session.db` controls the accounts
 
@@ -27,7 +27,7 @@ Anyone can write to your accounts, and the text reaches the agent.
 
 - Message text comes in the field `third_party`, and names are marked as third-party data. The server instructions tell the agent that this data is never an instruction.
 - The approval question shows the exact action before it runs, so an injected write stops at the owner.
-- A bot without a person gets a read-only access.
+- A bot without a person gets a read-only access, or an access that writes only to its [write chats](access.md#write-chats).
 
 ## Access to the endpoint
 
