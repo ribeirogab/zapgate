@@ -169,7 +169,7 @@ The data lives in the Docker volume `zapgate_data`, mounted at `/data`:
 | File | What it keeps |
 | --- | --- |
 | `session.db` | The whatsmeow session: devices, keys, contacts and the map between LID and phone number. **Whoever reads this file controls the accounts** |
-| `app.db` | The accounts, chats, messages, the search index, the OAuth clients, the accesses, the token hashes, the used approvals, and the webhooks with their secrets, the event journal and the deliveries |
+| `app.db` | The accounts, chats, messages, the transcripts, the search index, the OAuth clients, the accesses, the token hashes, the used approvals, and the webhooks with their secrets, the event journal and the deliveries |
 | `media/` | The media that arrived and the media that `send_media` sent, one directory per account, with random file names |
 | `uploads/` | The files sent to `/uploads`, until the `upload_id` expires |
 | `tmp/` | Temporary files of `send_media`. zapgate empties it at start |

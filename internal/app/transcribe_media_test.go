@@ -339,6 +339,31 @@ func TestAWaitingTranscriptionDoesNotHoldTheShutdownAndRunsAgainLater(t *testing
 	}
 }
 
+func TestTheServiceGetsAtMostTwoFilesAtTheSameTime(t *testing.T) {
+	release := make(chan struct{})
+	service := apptest.NewTranscriptionService(t, apptest.HeldTranscript(release, "1"), apptest.HeldTranscript(release, "2"), apptest.HeldTranscript(release, "3"))
+	h := apptest.Start(t, apptest.WithTranscription(service, "", ""), apptest.WithTranscriptionWait(shortWait))
+	session := workSession(t, h)
+	voice := newCDNFile("voice", []byte(voiceContent)).publish(h)
+	ids := []string{"3EB0V1", "3EB0V2", "3EB0V3"}
+	for _, id := range ids {
+		h.WhatsApp.Emit(workPhone, message(direct(mariaJID, id, "Maria", morning), voice.voiceNote()))
+	}
+	awaitMediaFiles(t, h, len(ids))
+
+	for _, id := range ids {
+		wantTranscribeError(t, transcribe(t, session, id, nil), stillRunning)
+	}
+	awaitTranscriptionRequests(t, service, 2)
+	time.Sleep(shortWait)
+	if count := len(service.Requests()); count != 2 {
+		t.Fatalf("the service got %d requests at the same time, want 2", count)
+	}
+
+	close(release)
+	awaitTranscriptionRequests(t, service, 3)
+}
+
 func TestAPlainHTTPServiceOnAPublicAddressGetsNothing(t *testing.T) {
 	h := apptest.Start(t, apptest.WithConfig(func(cfg *config.Config) {
 		cfg.TranscriptionURL = "http://203.0.113.9/v1/audio/transcriptions"

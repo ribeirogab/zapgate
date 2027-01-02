@@ -14,7 +14,7 @@ The service must answer the transcription request of the OpenAI API. Set its ful
 | `ZAPGATE_TRANSCRIPTION_KEY` | (empty) | The key of the service. zapgate sends it as a bearer token |
 | `ZAPGATE_TRANSCRIPTION_MODEL` | (empty) | The model name. Empty: zapgate sends no model, and the service uses its own |
 
-Then start zapgate again:
+Then start zapgate again, with the same `-f` files that you used the first time:
 
 ```bash
 docker compose up -d
@@ -36,12 +36,13 @@ Groq has the same API in `https://api.groq.com/openai/v1/audio/transcriptions`, 
 
 ### Your own machine
 
-With a service on your own machine, the audio does not leave it. Any server with the OpenAI transcription API works, such as [speaches](https://speaches.ai) or your own script.
+With a service on your own machine, the audio does not leave it. Any server with the OpenAI transcription API works, such as [speaches](https://speaches.ai) or your own script. Some servers need a model name too: speaches refuses a request without `ZAPGATE_TRANSCRIPTION_MODEL`, and you download the model there first.
 
 The container of zapgate must reach the service. `localhost` inside the container is the container itself, so use one of these addresses:
 
 - **The service runs in a container:** put it in the same Docker network, and use its name, for example `http://speaches:8000/v1/audio/transcriptions`.
-- **The service runs on the host:** let it listen on the gateway address of the Docker network of zapgate, and use that address. This command shows it:
+- **The service runs on the host, with Docker Desktop:** use `http://host.docker.internal:<port>`, with the path of the service.
+- **The service runs on the host, with Docker on Linux:** let it listen on the gateway address of the Docker network of zapgate, and use that address. A firewall on the host must let the containers in. This command shows the address:
 
 ```bash
 docker network inspect zapgate_default --format '{{(index .IPAM.Config 0).Gateway}}'
@@ -67,6 +68,8 @@ To test a service without zapgate:
 curl -sS <url> -F file=@voice.ogg -F response_format=json
 ```
 
+Add `-F model=<name>` and `-H 'Authorization: Bearer <key>'` when the service needs them. The answer:
+
 ```json
 {"text": "The order arrives on Tuesday."}
 ```
@@ -79,7 +82,7 @@ zapgate sends no language. A service that does not detect the language well need
 - The text stays in `app.db` with the message. A second call gives the same text at once, without the service. The retention of the account deletes the text with the message.
 - A call waits up to 45 seconds. After that, the transcription continues, and the tool tells the agent to call again. The service has 10 minutes for each file.
 - zapgate sends at most 2 files at the same time. The others wait.
-- A failure is not kept. The next call tries again.
+- A failure is not kept with the message. When the service fails after a call stopped waiting, the next call tells the failure, for up to 5 minutes, and the call after it tries again. In all other cases, the next call tries again.
 - A long text comes in pages: follow `next_cursor`.
 - The tool is for audio, video, and documents with an audio or video type. It is a read tool, so a read-only access has it.
 
@@ -93,6 +96,7 @@ The text comes in the field `third_party`, because other people said it. A machi
 | `has a public address, so its URL must use https` | The URL starts with `http`, and its address is on the internet |
 | `answered 401` or `403` | The key |
 | `answered 404` | The path in the URL, or the model name |
+| `answered 400` or `422` | The model name, or a file type that the service does not read |
 | `answered 413` | The size limit of the service |
 | `answered without a JSON text` | The URL is not a transcription endpoint |
 

@@ -75,7 +75,11 @@ func (s *TranscriptionService) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if answer.Hold != nil {
-		<-answer.Hold
+		select {
+		case <-answer.Hold:
+		case <-r.Context().Done():
+			return
+		}
 	}
 	if answer.HangUp {
 		panic(http.ErrAbortHandler)
