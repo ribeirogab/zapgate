@@ -54,10 +54,11 @@ A [webhook](webhooks.md) sends a POST to a system that the owner chose, for each
 With a [transcription service](transcription.md), `transcribe_media` sends the file of a message to the address that the owner set.
 
 - Only the configuration sets the address. No tool reads it or changes it, and zapgate does not follow a redirect.
+- An `http` URL works only for a loopback, private or CGNAT address, so plain HTTP does not cross the internet. Any other address needs `https`.
 - zapgate sends a file only when an agent asks for its text. An access can ask only about its own accounts.
 - A provider hears the voice of other people and can keep the audio. A service on your own machine keeps it at home.
 - The text of an audio can carry prompt injection, like the text of a message. It comes in `third_party`.
-- The tool tells the agent only the status of a failure. The log of zapgate has up to 500 bytes of the answer of the service. The audit log never has the transcript.
+- The tool tells the agent only the status of a failure. The log of zapgate has up to 500 bytes of the answer of the service, without the key. The audit log never has the transcript.
 
 ## The proxy can see the traffic
 

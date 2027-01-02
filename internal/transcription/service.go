@@ -9,16 +9,23 @@ import (
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
 	"strings"
+	"time"
+
+	"github.com/ribeirogab/zapgate/internal/netguard"
 )
 
 const (
 	userAgent         = "zapgate"
 	maxAnswerBytes    = 8 << 20
 	maxLoggedErrBytes = 500
+	dialTimeout       = 10 * time.Second
+	tlsTimeout        = 10 * time.Second
+	hiddenKey         = "[key]"
 )
 
 type Config struct {
@@ -47,8 +54,12 @@ type service struct {
 }
 
 func newService(cfg Config) *service {
+	dialer := &net.Dialer{Timeout: dialTimeout}
+	if strings.HasPrefix(strings.ToLower(cfg.URL), "http://") {
+		dialer.Control = netguard.LocalControl
+	}
 	return &service{cfg: cfg, client: &http.Client{
-		Transport:     http.DefaultTransport.(*http.Transport).Clone(),
+		Transport:     &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: tlsTimeout, ForceAttemptHTTP2: true, DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
@@ -68,7 +79,7 @@ func (s *service) transcribe(ctx context.Context, file audio) (string, error) {
 		return "", unreachable(err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", &serviceError{message: "the transcription service answered " + statusText(resp.StatusCode), detail: string(body[:min(len(body), maxLoggedErrBytes)])}
+		return "", &serviceError{message: "the transcription service answered " + statusText(resp.StatusCode), detail: s.loggable(body)}
 	}
 	return textOf(body)
 }
@@ -109,6 +120,14 @@ func (s *service) form(file audio) (head, tail []byte, contentType string, err e
 	return buf.Bytes()[:split], buf.Bytes()[split:], form.FormDataContentType(), err
 }
 
+func (s *service) loggable(body []byte) string {
+	text := string(body)
+	if s.cfg.Key != "" {
+		text = strings.ReplaceAll(text, s.cfg.Key, hiddenKey)
+	}
+	return text[:min(len(text), maxLoggedErrBytes)]
+}
+
 func textOf(body []byte) (string, error) {
 	var answer struct {
 		Text *string `json:"text"`
@@ -126,6 +145,9 @@ func unreachable(err error) error {
 		detail = urlErr.Err
 	}
 	message := "the transcription service did not answer"
+	if errors.Is(err, netguard.ErrBlocked) {
+		message = "the transcription service has a public address, so its URL must use https"
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		message = fmt.Sprintf("the transcription service did not finish within %s", serviceTimeout)
 	}

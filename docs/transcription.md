@@ -47,7 +47,7 @@ The container of zapgate must reach the service. `localhost` inside the containe
 docker network inspect zapgate_default --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Do not let the service listen on a public address. Use `https` for a service on another machine, because the audio and the key travel in the request.
+Do not let the service listen on a public address. An `http` URL works only for a loopback, private or CGNAT address. Any other address needs `https`, because the audio and the key travel in the request.
 
 ## The request
 
@@ -90,6 +90,7 @@ The text comes in the field `third_party`, because other people said it. A machi
 | The tool says | What to check |
 | --- | --- |
 | `the transcription service did not answer` | The service is on, and the container of zapgate reaches the address |
+| `has a public address, so its URL must use https` | The URL starts with `http`, and its address is on the internet |
 | `answered 401` or `403` | The key |
 | `answered 404` | The path in the URL, or the model name |
 | `answered 413` | The size limit of the service |

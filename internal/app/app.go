@@ -74,6 +74,8 @@ type App struct {
 	owner    http.Handler
 	workers  []worker
 
+	releaseCalls func()
+
 	mu          sync.Mutex
 	closed      bool
 	stopServing context.CancelFunc
@@ -183,6 +185,7 @@ func (a *App) wire(deps Deps, outbox *media.Outbox) {
 	a.workers = append(a.workers, manager.Run, downloads.Run, outbox.Run, expiry.Run, dispatcher.Run)
 	if transcriptions != nil {
 		a.workers = append(a.workers, transcriptions.Transcriber.Run)
+		a.releaseCalls = transcriptions.Transcriber.Stop
 	}
 	a.owner = admin.Handler(admin.Deps{
 		Store:         a.store,
@@ -326,6 +329,9 @@ func (a *App) newServer(h http.Handler, base context.Context) *http.Server {
 func (a *App) shutdown(servers []*http.Server) error {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	if a.releaseCalls != nil {
+		a.releaseCalls()
+	}
 	a.endpoint.Close()
 	var errs []error
 	for _, srv := range servers {

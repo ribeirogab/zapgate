@@ -74,12 +74,16 @@ func HasSound(file store.MediaFile) bool {
 
 func (t *Transcriber) Run(ctx context.Context) error {
 	<-ctx.Done()
-	t.mu.Lock()
-	t.stopped = true
-	t.stop()
-	t.mu.Unlock()
+	t.Stop()
 	t.wg.Wait()
 	return nil
+}
+
+func (t *Transcriber) Stop() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.stopped = true
+	t.stop()
 }
 
 func (t *Transcriber) Ensure(ctx context.Context, file store.MediaFile) (string, error) {
@@ -149,6 +153,9 @@ func (t *Transcriber) saved(file store.MediaFile) (string, error) {
 		return "", errStopped
 	}
 	text, err = t.transcribe(file)
+	if t.life.Err() != nil {
+		return "", errStopped
+	}
 	if err != nil {
 		t.report(file, err)
 		return "", err
@@ -177,9 +184,6 @@ func (t *Transcriber) transcribe(file store.MediaFile) (string, error) {
 }
 
 func (t *Transcriber) report(file store.MediaFile, err error) {
-	if t.life.Err() != nil {
-		return
-	}
 	detail := ""
 	var failure *serviceError
 	if errors.As(err, &failure) {

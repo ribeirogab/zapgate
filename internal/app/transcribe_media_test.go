@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ribeirogab/zapgate/internal/apptest"
+	"github.com/ribeirogab/zapgate/internal/config"
 )
 
 const (
@@ -309,4 +311,39 @@ func TestALongTranscriptComesInPagesThatMakeTheWholeText(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAWaitingTranscriptionDoesNotHoldTheShutdownAndRunsAgainLater(t *testing.T) {
+	release := make(chan struct{})
+	service := apptest.NewTranscriptionService(t, apptest.HeldTranscript(release, "lost"), apptest.Transcript(spokenText))
+	t.Cleanup(func() { close(release) })
+	h := apptest.Start(t, apptest.WithTranscription(service, "", ""))
+	session := voiceFromMaria(t, h)
+	waiting := make(chan struct{})
+	go func() {
+		defer close(waiting)
+		session.CallTool(context.Background(), &mcp.CallToolParams{Name: "transcribe_media", Arguments: withWork(map[string]any{"chat": mariaJID.String(), "message_id": voiceID})})
+	}()
+	awaitTranscriptionRequests(t, service, 1)
+
+	started := time.Now()
+	h.Stop(t)
+	if took := time.Since(started); took > generousWait {
+		t.Fatalf("the shutdown took %s", took)
+	}
+	<-waiting
+	h.Resume(t)
+
+	if got := transcribed(t, transcribe(t, h.Connect(t, h.StaticToken(t, "other", []string{"work"}, true)), voiceID, nil)); got.ThirdParty.Transcript != spokenText {
+		t.Fatalf("result %+v", got)
+	}
+}
+
+func TestAPlainHTTPServiceOnAPublicAddressGetsNothing(t *testing.T) {
+	h := apptest.Start(t, apptest.WithConfig(func(cfg *config.Config) {
+		cfg.TranscriptionURL = "http://203.0.113.9/v1/audio/transcriptions"
+	}))
+	session := voiceFromMaria(t, h)
+
+	wantTranscribeError(t, transcribe(t, session, voiceID, nil), notTranscribed+"the transcription service has a public address, so its URL must use https")
 }
