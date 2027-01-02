@@ -52,6 +52,8 @@ func TestFromEnvRejectsBadValues(t *testing.T) {
 		"key too short":        {"ZAPGATE_SIGNING_KEY", "0011", "at least 32 bytes"},
 		"retention not number": {"ZAPGATE_RETENTION_MONTHS", "six", "ZAPGATE_RETENTION_MONTHS must be an integer from 1 to 1200"},
 		"retention zero":       {"ZAPGATE_RETENTION_MONTHS", "0", "ZAPGATE_RETENTION_MONTHS must be an integer from 1 to 1200"},
+		"transcription bare":   {"ZAPGATE_TRANSCRIPTION_URL", "localhost:9000/v1/audio/transcriptions", "ZAPGATE_TRANSCRIPTION_URL must be a full http or https URL"},
+		"transcription file":   {"ZAPGATE_TRANSCRIPTION_URL", "file:///etc/passwd", "ZAPGATE_TRANSCRIPTION_URL must be a full http or https URL"},
 		"retention too long":   {"ZAPGATE_RETENTION_MONTHS", "1201", "ZAPGATE_RETENTION_MONTHS must be an integer from 1 to 1200"},
 	}
 	for name, tc := range cases {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +38,10 @@ type Config struct {
 
 	MediaFetchTimeout time.Duration
 	MediaFetchAllowed []netip.Prefix
+
+	TranscriptionURL   string
+	TranscriptionKey   string
+	TranscriptionModel string
 }
 
 func FromEnv(getenv func(string) string) (Config, error) {
@@ -52,6 +57,10 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		ApprovalPing:    DefaultApprovalPing,
 
 		MediaFetchTimeout: DefaultMediaFetch,
+
+		TranscriptionURL:   strings.TrimSpace(getenv("ZAPGATE_TRANSCRIPTION_URL")),
+		TranscriptionKey:   strings.TrimSpace(getenv("ZAPGATE_TRANSCRIPTION_KEY")),
+		TranscriptionModel: strings.TrimSpace(getenv("ZAPGATE_TRANSCRIPTION_MODEL")),
 	}
 	var errs []error
 	if cfg.PublicURL == "" {
@@ -67,6 +76,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 	months, err := retentionMonths(getenv("ZAPGATE_RETENTION_MONTHS"))
 	errs = append(errs, err)
 	cfg.RetentionMonths = months
+	errs = append(errs, validTranscriptionURL(cfg.TranscriptionURL))
 	return cfg, errors.Join(errs...)
 }
 
@@ -105,6 +115,17 @@ func retentionMonths(raw string) (int, error) {
 		return 0, fmt.Errorf("ZAPGATE_RETENTION_MONTHS must be an integer from %d to %d", MinRetentionMonths, MaxRetentionMonths)
 	}
 	return months, nil
+}
+
+func validTranscriptionURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return errors.New("ZAPGATE_TRANSCRIPTION_URL must be a full http or https URL, for example https://api.openai.com/v1/audio/transcriptions")
+	}
+	return nil
 }
 
 func valueOr(value, fallback string) string {

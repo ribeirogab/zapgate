@@ -70,6 +70,8 @@ type Deps struct {
 	SigningKey  []byte
 	ApprovalTTL time.Duration
 	Media       MediaDeps
+
+	Transcription *TranscriptionDeps
 }
 
 type Registry struct {
@@ -83,7 +85,7 @@ func NewRegistry(deps Deps) *Registry {
 }
 
 func (r *Registry) all() []Tool {
-	return []Tool{
+	available := []Tool{
 		r.listAccounts(),
 		r.listChats(),
 		r.getMessages(),
@@ -99,6 +101,10 @@ func (r *Registry) all() []Tool {
 		r.deleteMessage(),
 		r.markRead(),
 	}
+	if r.deps.Transcription != nil {
+		available = append(available, r.transcribeMedia())
+	}
+	return available
 }
 
 func (r *Registry) Install(srv *mcp.Server, scope Scope) {
