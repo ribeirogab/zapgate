@@ -11,6 +11,7 @@ Every tool needs the account name. Every response names its account and the phon
 | `get_chat` | read | Shows a chat and the members of a group |
 | `search_contacts` | read | Searches contacts by name or number |
 | `download_media` | read | Returns an image up to 5 MB inline, and a signed link for 15 minutes for any media. The link does not need the MCP token. When the download at arrival failed, the tool tries again now |
+| `transcribe_media` | read | Returns the speech of an audio or a video as text. It appears only with a [transcription service](transcription.md) |
 | `request_older_history` | read | Asks the phone for older messages of a chat |
 | `send_message` | write | Sends text to a phone number with the country code or to a chat, with an optional quoted reply |
 | `send_media` | write | Sends an image, video, audio, voice note or document from a URL, an upload or base64, with an optional caption, file name and quoted reply |
@@ -66,6 +67,8 @@ The file type decides how WhatsApp shows the file: image (JPEG, PNG, WebP), vide
 | Image in the `download_media` response | 5 MB. The signed link is valid for 15 minutes | zapgate |
 | Media downloads at the same time | 4 | zapgate |
 | Download attempts for one media | 12, with a wait of 1 minute that doubles after each failure, up to 6 hours. Time with the account disconnected does not count | zapgate |
+| Wait of a `transcribe_media` call | 45 seconds. The transcription continues, and the next call gets the text | zapgate |
+| Transcriptions at the same time | 2, with 10 minutes for each | zapgate |
 | Approval question | 5 minutes | zapgate |
 | Wrong owner passwords | 5 per IP address every 15 minutes | zapgate |
 | Old history | `request_older_history` asks for up to 50 messages at a time | WhatsApp |

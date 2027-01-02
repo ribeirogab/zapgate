@@ -132,7 +132,8 @@ func (n *names) message(msg store.Message, account store.Account) messageView {
 		ThirdParty: thirdPartyContent{Text: text, TextTruncated: truncated},
 	}
 	if media := msg.Media; media != nil {
-		view.Media = &mediaView{Mime: media.Mime, Size: media.Size, Seconds: media.Seconds, VoiceNote: media.VoiceNote}
+		attached := mediaViewOf(media)
+		view.Media = &attached
 		view.ThirdParty.FileName = short(media.FileName)
 	}
 	view.ThirdParty.addDetails(msg.Details)

@@ -49,6 +49,17 @@ A [webhook](webhooks.md) sends a POST to a system that the owner chose, for each
 - When a secret leaks, run `zapgate webhooks rotate-secret` and give the new secret to the receiver at once. The receiver then rejects a POST that only the old secret signs.
 - An `https` URL works for any address. An `http` URL works only for a loopback, private or CGNAT address, so plain HTTP does not cross the internet. zapgate checks the address again at each attempt, so a DNS change cannot move an `http` URL to a public address. It never follows a redirect.
 
+## Transcription sends audio out
+
+With a [transcription service](transcription.md), `transcribe_media` sends the file of a message to the address that the owner set.
+
+- Only the configuration sets the address. No tool reads it or changes it, and zapgate does not follow a redirect.
+- An `http` URL works only for a loopback, private or CGNAT address, so plain HTTP does not cross the internet. Any other address needs `https`.
+- zapgate sends a file only when an agent asks for its text. An access can ask only about its own accounts.
+- A provider hears the voice of other people and can keep the audio. A service on your own machine keeps it at home.
+- The text of an audio can carry prompt injection, like the text of a message. It comes in `third_party`.
+- The tool tells the agent only the status of a failure. The log of zapgate has up to 500 bytes of the answer of the service, without the key. The audit log never has the transcript.
+
 ## The proxy can see the traffic
 
 A proxy that terminates TLS sees the messages, the media, the tokens and the owner password in plain text. Cloudflare Tunnel terminates TLS at Cloudflare. Tailscale Funnel and your own reverse proxy terminate TLS on your server. See [Deploy](deploy.md#always-on-mode).

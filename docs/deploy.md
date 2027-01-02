@@ -112,6 +112,9 @@ zapgate reads its configuration from environment variables. The compose file rea
 | `ZAPGATE_SIGNING_KEY` | (required) | A hex key of at least 32 bytes. It signs the media links and the approval answers |
 | `ZAPGATE_RETENTION_MONTHS` | `6` | The default retention, from 1 to 1200 months |
 | `ZAPGATE_CLIENT_IP_HEADER` | (empty) | The header where your proxy writes the client address, for example `CF-Connecting-IP`. Empty: zapgate uses the address of the TCP connection |
+| `ZAPGATE_TRANSCRIPTION_URL` | (empty) | The full URL of a [transcription service](transcription.md). Empty: no `transcribe_media` tool |
+| `ZAPGATE_TRANSCRIPTION_KEY` | (empty) | The key of the transcription service |
+| `ZAPGATE_TRANSCRIPTION_MODEL` | (empty) | The model of the transcription service |
 | `ZAPGATE_LISTEN` | `0.0.0.0:8080` | The address of the HTTP listener |
 | `ZAPGATE_DATA_DIR` | `/data` | The directory of the databases and the media |
 | `ZAPGATE_ADMIN_SOCKET` | `/run/zapgate/admin.sock` | The Unix socket of the owner commands |
@@ -166,7 +169,7 @@ The data lives in the Docker volume `zapgate_data`, mounted at `/data`:
 | File | What it keeps |
 | --- | --- |
 | `session.db` | The whatsmeow session: devices, keys, contacts and the map between LID and phone number. **Whoever reads this file controls the accounts** |
-| `app.db` | The accounts, chats, messages, the search index, the OAuth clients, the accesses, the token hashes, the used approvals, and the webhooks with their secrets, the event journal and the deliveries |
+| `app.db` | The accounts, chats, messages, the transcripts, the search index, the OAuth clients, the accesses, the token hashes, the used approvals, and the webhooks with their secrets, the event journal and the deliveries |
 | `media/` | The media that arrived and the media that `send_media` sent, one directory per account, with random file names |
 | `uploads/` | The files sent to `/uploads`, until the `upload_id` expires |
 | `tmp/` | Temporary files of `send_media`. zapgate empties it at start |

@@ -60,3 +60,11 @@ func (g PublicGuard) permits(addr netip.Addr) bool {
 	}
 	return IsPublic(addr)
 }
+
+func LocalControl(_, address string, _ syscall.RawConn) error {
+	addr, err := netip.ParseAddrPort(address)
+	if err != nil || !IsLocal(addr.Addr()) {
+		return ErrBlocked
+	}
+	return nil
+}

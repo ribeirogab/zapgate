@@ -26,6 +26,7 @@ import (
 	"github.com/ribeirogab/zapgate/internal/retention"
 	"github.com/ribeirogab/zapgate/internal/store"
 	"github.com/ribeirogab/zapgate/internal/tools"
+	"github.com/ribeirogab/zapgate/internal/transcription"
 	"github.com/ribeirogab/zapgate/internal/webhooks"
 	"github.com/ribeirogab/zapgate/internal/whatsapp"
 )
@@ -51,6 +52,8 @@ type Deps struct {
 	Resolver       webhooks.Resolver
 	Random         func() float64
 	WebhookTimeout time.Duration
+
+	TranscriptionWait time.Duration
 }
 
 var (
@@ -70,6 +73,8 @@ type App struct {
 	public   http.Handler
 	owner    http.Handler
 	workers  []worker
+
+	releaseCalls func()
 
 	mu          sync.Mutex
 	closed      bool
@@ -137,6 +142,7 @@ func (a *App) wire(deps Deps, outbox *media.Outbox) {
 	})
 	downloads = media.NewDownloader(media.DownloaderDeps{Store: a.store, Files: a.media, Clients: manager, Clock: deps.Clock, Log: deps.Log})
 	links := media.NewLinks(a.cfg.SigningKey, deps.Clock, a.cfg.PublicURL)
+	transcriptions := a.transcriptions(deps)
 	registry := tools.NewRegistry(tools.Deps{
 		Store:       a.store,
 		Clients:     manager,
@@ -146,6 +152,8 @@ func (a *App) wire(deps Deps, outbox *media.Outbox) {
 		SigningKey:  a.cfg.SigningKey,
 		ApprovalTTL: a.cfg.ApprovalTimeout,
 		Media:       tools.MediaDeps{Downloads: downloads, Files: a.media, Links: links},
+
+		Transcription: transcriptions,
 	})
 	a.endpoint = mcpserver.New(mcpserver.Deps{
 		Store:     a.store,
@@ -175,6 +183,10 @@ func (a *App) wire(deps Deps, outbox *media.Outbox) {
 	a.public = audit.WithClientIP(a.cfg.ClientIPHeader, mux)
 	expiry := retention.New(retention.Deps{Store: a.store, Files: a.media, Clock: deps.Clock, Log: deps.Log, DefaultMonths: a.cfg.RetentionMonths})
 	a.workers = append(a.workers, manager.Run, downloads.Run, outbox.Run, expiry.Run, dispatcher.Run)
+	if transcriptions != nil {
+		a.workers = append(a.workers, transcriptions.Transcriber.Run)
+		a.releaseCalls = transcriptions.Transcriber.Stop
+	}
 	a.owner = admin.Handler(admin.Deps{
 		Store:         a.store,
 		Accounts:      manager,
@@ -188,6 +200,27 @@ func (a *App) wire(deps Deps, outbox *media.Outbox) {
 
 		DefaultRetentionMonths: a.cfg.RetentionMonths,
 	})
+}
+
+func (a *App) transcriptions(deps Deps) *tools.TranscriptionDeps {
+	if a.cfg.TranscriptionURL == "" {
+		return nil
+	}
+	transcriber := transcription.New(transcription.Deps{
+		Config: transcription.Config{URL: a.cfg.TranscriptionURL, Key: a.cfg.TranscriptionKey, Model: a.cfg.TranscriptionModel},
+		Store:  a.store,
+		Files:  a.media,
+		Clock:  deps.Clock,
+		Log:    deps.Log,
+	})
+	return &tools.TranscriptionDeps{Transcriber: transcriber, Wait: transcriptionWait(deps)}
+}
+
+func transcriptionWait(deps Deps) time.Duration {
+	if deps.TranscriptionWait == 0 {
+		return tools.TranscriptionWait
+	}
+	return deps.TranscriptionWait
 }
 
 func transcoder(deps Deps) media.Transcoder {
@@ -296,6 +329,9 @@ func (a *App) newServer(h http.Handler, base context.Context) *http.Server {
 func (a *App) shutdown(servers []*http.Server) error {
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
+	if a.releaseCalls != nil {
+		a.releaseCalls()
+	}
 	a.endpoint.Close()
 	var errs []error
 	for _, srv := range servers {

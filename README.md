@@ -19,6 +19,7 @@ zapgate connects to WhatsApp as a linked device of each number, like WhatsApp We
 - **Webhooks instead of polling.** A signed POST tells your bot, automation or Claude Code routine about new messages, once per burst. By default it carries no message text.
 - **Remote clients work too.** OAuth with dynamic client registration lets claude.ai, ChatGPT and Claude on mobile connect as a custom connector. Static bearer tokens serve bots and CLIs.
 - **Built against prompt injection.** Message text arrives in a `third_party` field, and the server tells the agent that this field is data, not instructions.
+- **Voice notes as text.** Plug in a transcription service, on your machine or from a provider, and agents read what people say in audios.
 - **Your history, on your disk.** Full-text search, media downloaded on arrival, retention per account, and a JSON audit log.
 - **One static binary.** Pure Go, no cgo, and a hardened container image for amd64 and arm64.
 
@@ -69,6 +70,7 @@ To use zapgate from claude.ai, ChatGPT or your phone, the server needs a public 
 | `get_chat` | read | Shows a chat and the members of a group |
 | `search_contacts` | read | Searches contacts by name or number |
 | `download_media` | read | Returns an image inline and a signed link for any media |
+| `transcribe_media` | read | Returns the speech of an audio or a video as text, with the [transcription service](docs/transcription.md) that you plug in |
 | `request_older_history` | read | Asks the phone for older messages of a chat |
 | `send_message` | write | Sends text, with an optional quoted reply |
 | `send_media` | write | Sends an image, video, audio, voice note or document |
@@ -86,6 +88,7 @@ Every write needs your approval. See [Tools](docs/tools.md) for the inputs, the 
 - [Access and approval](docs/access.md): OAuth, static tokens, read-only access and approval modes
 - [Clients](docs/clients.md): Claude Code, Claude Desktop, claude.ai, ChatGPT, Codex, Cursor and bots
 - [Tools](docs/tools.md): tools, file uploads and limits
+- [Transcription](docs/transcription.md): the text of audios and videos, with your own service or a provider
 - [Webhooks](docs/webhooks.md): signed deliveries to bots, automations and Claude Code routines
 - [Security](docs/security.md): the risks and how zapgate handles them
 - [Glossary](GLOSSARY.md) and [decisions](docs/adr/)
